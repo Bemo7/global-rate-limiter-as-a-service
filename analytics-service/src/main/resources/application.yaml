@@ -1,0 +1,50 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: analytics-service
+
+  jackson:
+    deserialization:
+      fail-on-unknown-properties: false
+
+  kafka:
+    bootstrap-servers:
+      - kafka:9192
+
+    consumer:
+      group-id: analytics-group
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
+      #      value-deserializer: org.springframework.kafka.support.serializer.ErrorHandlingDeserializer
+#      isolation-level: read_committed
+      properties:
+        spring:
+          json:
+            trusted:
+              packages: "*"
+#          deserializer:
+#            value:
+#              delegate:
+#                class: org.springframework.kafka.support.serializer.JsonDeserializer
+
+  datasource:
+    url: jdbc:postgresql://postgres:5432/global_rate_limiter
+    username: ${ANALYTICS_PG_USERNAME:user}
+    password: ${ANALYTICS_PG_PASSWORD:password}
+    driver-class-name: org.postgresql.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: create
+
+app:
+  rate-limiter:
+    events:
+      topic-name: rate-limiter-events
+    commands:
+      topic-name: rate-limiter-commands
+  kafka:
+    topic-partition: 3
+    topic-replication-factor: 1

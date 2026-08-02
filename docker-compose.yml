@@ -1,0 +1,143 @@
+services:
+  rate-limiter-service:
+    build:
+      context: .
+      dockerfile: rate-limiter-service/Dockerfile
+    # ports:
+    #  - '${RATE_LIMITER_SERVICE_PORT}:8080'
+    ports:
+     - '8080:8080'
+    env_file:
+      - ./env/rate-limiter-service.env
+    depends_on:
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - backend
+      - database
+      - kafka
+
+  analytics-service:
+    build:
+      context: .
+      dockerfile: analytics-service/Dockerfile
+    # ports:
+    #  - '${ANALYTICS_SERVICE_PORT}:8080'
+    ports:
+     - '8081:8080'
+    env_file:
+      - ./env/analytics-service.env
+    depends_on:
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - backend
+      - database
+      - kafka
+
+  kafka:
+    image: apache/kafka:4.1.1
+    container_name: kafka-rtl
+
+    ports:
+      - "9091:9091"
+
+    environment:
+      # KRaft
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_KRAFT_CLUSTER_ID: r4zt_wrqTRuT7W2NJsB_GA
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9094
+
+      # Listeners
+      # KAFKA_LISTENERS: INTERNAL://:9192,CONTROLLER://:9094,EXTERNAL://:9091
+      KAFKA_LISTENERS: PLAINTEXT://:9192,CONTROLLER://:9094,EXTERNAL://:9091
+
+      # IMPORTANT
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9192,EXTERNAL://localhost:9091
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT,EXTERNAL:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+    healthcheck:
+      test: ["CMD", "bash", "-c", "echo > /dev/tcp/localhost/9091"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    # volumes:
+    #   - ../kafka-volumes/server-1:/bitnami/kafka
+    networks:
+      - kafka
+
+
+  postgres:
+    container_name: postgres-sql-rtl
+    image: postgres:18
+    environment:
+      - POSTGRES_PASSWORD=password
+      - POSTGRES_USER=user
+      - POSTGRES_DB=global_rate_limiter
+    volumes:
+      - postgres:/data
+    ports:
+      - "5433:5432"
+    mem_limit: 512m      # Max memory
+    cpus: 0.5            # Max CPU shares (50% of a CPU)
+    deploy:
+      resources:
+        limits:
+          cpus: '0.50'
+          memory: 512M
+    restart: unless-stopped
+    networks:
+      - database
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U user -d global_rate_limiter"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  pgadmin:
+    container_name: pgadmin-rtl
+    image: dpage/pgadmin4
+    environment:
+      - PGADMIN_DEFAULT_EMAIL=user@domain.com
+      - PGADMIN_DEFAULT_PASSWORD=SuperSecret
+    ports:
+      - "80:80"
+    volumes:
+      - pgadmin:/var/lib/pgadmin
+    restart: unless-stopped
+    depends_on:
+      - postgres
+    networks:
+      - database
+
+  redis:
+    container_name: redis-rtl
+    image: redis:8.6-alpine
+    ports:
+      - "6379:6379"
+    networks:
+      - backend
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    
+volumes:
+  postgres:
+    driver: local
+  pgadmin:
+    driver: local
+
+networks:
+  backend:
+  kafka:
+  database:
