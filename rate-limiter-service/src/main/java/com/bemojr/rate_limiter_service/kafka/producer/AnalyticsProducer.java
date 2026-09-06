@@ -20,10 +20,11 @@ public class AnalyticsProducer {
     private String rateLimitEventsTopicName;
 
     public void publish(RequestApprovedEvent event) {
-        log.info("[X] Publishing request approved event...");
-        kafkaTemplate.send(
-                rateLimitEventsTopicName,
-//                event.getClientId().toString(),
-                event);
+        kafkaTemplate.executeInTransaction((operations) -> {
+            log.info("[X] Publishing request approved event...");
+            return operations.send(
+                    rateLimitEventsTopicName,
+                    event);
+        });
     }
 }

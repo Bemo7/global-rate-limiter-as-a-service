@@ -1,5 +1,5 @@
 services:
-  rate-limiter-service:
+  rate-limiter-service-1:
     build:
       context: .
       dockerfile: rate-limiter-service/Dockerfile
@@ -7,12 +7,37 @@ services:
     #  - '${RATE_LIMITER_SERVICE_PORT}:8080'
     ports:
      - '8080:8080'
+    expose:
+      - 8080
     env_file:
       - ./env/rate-limiter-service.env
     depends_on:
       postgres:
         condition: service_healthy
-      kafka:
+      kafka-1:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - backend
+      - database
+      - kafka
+  
+  rate-limiter-service-2:
+    build:
+      context: .
+      dockerfile: rate-limiter-service/Dockerfile
+    # ports:
+    #  - '${RATE_LIMITER_SERVICE_PORT}:8080'
+    ports:
+     - '8081:8080'
+    expose:
+      - 8080
+    env_file:
+      - ./env/rate-limiter-service.env
+    depends_on:
+      postgres:
+        condition: service_healthy
+      kafka-1:
         condition: service_healthy
     restart: unless-stopped
     networks:
@@ -27,13 +52,15 @@ services:
     # ports:
     #  - '${ANALYTICS_SERVICE_PORT}:8080'
     ports:
-     - '8081:8080'
+     - '8082:8080'
+    expose:
+      - 8080
     env_file:
       - ./env/analytics-service.env
     depends_on:
       postgres:
         condition: service_healthy
-      kafka:
+      kafka-1:
         condition: service_healthy
     restart: unless-stopped
     networks:
@@ -41,26 +68,26 @@ services:
       - database
       - kafka
 
-  kafka:
+  kafka-1:
     image: apache/kafka:4.1.1
-    container_name: kafka-rtl
-
+    container_name: kafka-rtl-1
     ports:
       - "9091:9091"
-
+    expose:
+      - 9091
     environment:
       # KRaft
       KAFKA_NODE_ID: 1
       KAFKA_PROCESS_ROLES: broker,controller
       KAFKA_KRAFT_CLUSTER_ID: r4zt_wrqTRuT7W2NJsB_GA
-      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9094
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka-rtl-1:9094
 
       # Listeners
       # KAFKA_LISTENERS: INTERNAL://:9192,CONTROLLER://:9094,EXTERNAL://:9091
       KAFKA_LISTENERS: PLAINTEXT://:9192,CONTROLLER://:9094,EXTERNAL://:9091
 
       # IMPORTANT
-      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9192,EXTERNAL://localhost:9091
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka-rtl-1:9192,EXTERNAL://localhost:9091
       KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT,EXTERNAL:PLAINTEXT
       KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
       KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
@@ -86,6 +113,8 @@ services:
       - postgres:/data
     ports:
       - "5433:5432"
+    expose:
+      - 5432
     mem_limit: 512m      # Max memory
     cpus: 0.5            # Max CPU shares (50% of a CPU)
     deploy:
@@ -109,7 +138,9 @@ services:
       - PGADMIN_DEFAULT_EMAIL=user@domain.com
       - PGADMIN_DEFAULT_PASSWORD=SuperSecret
     ports:
-      - "80:80"
+      - "8083:80"
+    expose:
+      - 80
     volumes:
       - pgadmin:/var/lib/pgadmin
     restart: unless-stopped
@@ -123,6 +154,8 @@ services:
     image: redis:8.6-alpine
     ports:
       - "6379:6379"
+    expose:
+      - 6379
     networks:
       - backend
     healthcheck:
@@ -130,6 +163,21 @@ services:
       interval: 10s
       timeout: 5s
       retries: 10
+
+  nginx:
+    image: nginx:stable-alpine
+    volumes:
+      - ./nginx/conf:/etc/nginx/conf.d:ro
+      - ./nginx/html:/var/www/nginx/html
+    ports:
+      - "80:80"
+      - "443:443"
+    expose:
+      - 80
+      - 443
+    restart: unless-stopped
+    networks:
+      - backend
     
 volumes:
   postgres:

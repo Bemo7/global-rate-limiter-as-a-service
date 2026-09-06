@@ -6,7 +6,9 @@ import com.bemojr.rate_limiter_service.kafka.producer.AnalyticsProducer;
 import com.bemojr.rate_limiter_service.repository.dao.ClientRepository;
 import com.bemojr.rate_limiter_service.repository.entity.Client;
 import com.bemojr.rate_limiter_service.service.FallbackRateLimiter;
+import com.bemojr.rate_limiter_service.service.RedisRateLimiterService;
 import com.bemojr.rate_limiter_service.serviceImpl.RateLimitServiceImpl;
+import com.bemojr.rate_limiter_service.serviceImpl.RedisRateLimiterServiceImpl;
 import com.bemojr.rate_limiter_service.util.RedisKeyGenerator;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Disabled;
@@ -54,8 +56,6 @@ class RateLimiterServiceImplTest {
 
     @Mock
     private ValueOperations<String, Object> valueOperations;
-
-
     private RateLimitServiceImpl service;
 
     private UUID clientId;
@@ -71,15 +71,16 @@ class RateLimiterServiceImplTest {
                 .windowSeconds(60L)
                 .build();
 
-        this.service = new RateLimitServiceImpl(
-                repository,
+        RedisRateLimiterService redisRateLimiterService = new RedisRateLimiterServiceImpl(
                 redisTemplate,
                 stringRedisTemplate,
                 rateLimiterScript,
                 keyGenerator,
-                producer,
-                fallback
+                fallback,
+                repository,
+                producer
         );
+        this.service = new RateLimitServiceImpl(redisRateLimiterService);
     }
 
     @Test

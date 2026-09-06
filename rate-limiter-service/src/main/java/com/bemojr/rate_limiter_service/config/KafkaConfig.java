@@ -1,5 +1,6 @@
 package com.bemojr.rate_limiter_service.config;
 
+import jakarta.persistence.EntityManagerFactory;
 import org.apache.kafka.clients.admin.NewTopic;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.kafka.KafkaProperties;
@@ -9,6 +10,9 @@ import org.springframework.kafka.config.TopicBuilder;
 import org.springframework.kafka.core.DefaultKafkaProducerFactory;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.kafka.core.ProducerFactory;
+import org.springframework.kafka.transaction.KafkaTransactionManager;
+import org.springframework.orm.jpa.JpaTransactionManager;
+
 /**
  * Configures Kafka producers and topic creation for the rate-limiter service.
  * It enables event publication for approved requests.
@@ -27,9 +31,17 @@ public class KafkaConfig {
     @Value("${app.kafka.topic-partition:3}")
     private Integer topicPartition;
 
+    @Value("${spring.kafka.transaction-id-prefix:rate-limiter-tx-}")
+    private String kafkaTransactionId;
+
     @Bean
     ProducerFactory<String, Object> producerFactory(KafkaProperties properties) {
-        return new DefaultKafkaProducerFactory<>(properties.buildProducerProperties());
+        DefaultKafkaProducerFactory<String, Object> factory =
+                new DefaultKafkaProducerFactory<>(
+                        properties.buildProducerProperties()
+                );
+        factory.setTransactionIdPrefix(kafkaTransactionId);
+        return factory;
     }
 
     @Bean
@@ -37,10 +49,15 @@ public class KafkaConfig {
         return new KafkaTemplate<>(producerFactory);
     }
 
-//    @Bean("transactionManager")
-//    JpaTransactionManager jpaTransactionManager(EntityManagerFactory entityManagerFactory) {
-//        return new JpaTransactionManager(entityManagerFactory);
-//    }
+    @Bean("transactionManager")
+    JpaTransactionManager jpaTransactionManager(EntityManagerFactory entityManagerFactory) {
+        return new JpaTransactionManager(entityManagerFactory);
+    }
+
+    @Bean("kafkaTransactionManager")
+    KafkaTransactionManager<String, Object> kafkaTransactionManager(ProducerFactory<String, Object> producerFactory) {
+        return new KafkaTransactionManager<>(producerFactory);
+    }
 
     @Bean
     NewTopic createRateLimiterEventsTopic() {

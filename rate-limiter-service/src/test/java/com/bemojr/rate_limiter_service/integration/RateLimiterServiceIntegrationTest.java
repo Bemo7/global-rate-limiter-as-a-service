@@ -66,7 +66,7 @@ public class RateLimiterServiceIntegrationTest extends TestContainersConfigurati
         ResponseEntity<CreateClientResponse> response =
                 testRestTemplate.exchange(
                         CLIENT_API,
-                        HttpMethod.POST, 
+                        HttpMethod.POST,
                         new HttpEntity<>(request),
                         new ParameterizedTypeReference<>() {});
 
@@ -161,7 +161,6 @@ public class RateLimiterServiceIntegrationTest extends TestContainersConfigurati
                 HttpMethod.POST,
                 new HttpEntity<>(request),
                 new ParameterizedTypeReference<>() {});
-
 
         assertNotNull(client.getBody());
 

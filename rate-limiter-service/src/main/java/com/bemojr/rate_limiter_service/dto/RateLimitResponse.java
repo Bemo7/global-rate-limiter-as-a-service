@@ -11,4 +11,5 @@ public class RateLimitResponse {
     private boolean allowed;
     private long remaining;
     private long windowSeconds;
+    private long max;
 }

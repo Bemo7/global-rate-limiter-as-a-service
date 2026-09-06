@@ -11,13 +11,13 @@ spring:
 
   kafka:
     bootstrap-servers:
-      - kafka:9192
+      - kafka-1:9192
 
     producer:
       key-serializer: org.apache.kafka.common.serialization.StringSerializer
       value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
       acks: all
-#      transaction-id-prefix: rate-limiter-tx-
+      transaction-id-prefix: rate-limiter-tx-
       properties:
         delivery.timeout.ms: 120000
         linger.ms: 0
