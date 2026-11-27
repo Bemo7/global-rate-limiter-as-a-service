@@ -96,8 +96,8 @@ services:
       interval: 10s
       timeout: 5s
       retries: 10
-    # volumes:
-    #   - ../kafka-volumes/server-1:/bitnami/kafka
+    volumes:
+       - ../kafka-volumes/server-1:/bitnami/kafka
     networks:
       - kafka
 

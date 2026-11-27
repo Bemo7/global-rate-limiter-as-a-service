@@ -29,7 +29,7 @@ The system provides:
 
 * Distributed rate limiting using Redis.
 * Configurable quotas per client.
-* Sliding/fixed window enforcement using Redis Lua scripts.
+* fixed window enforcement using Redis Lua scripts. Boundary burst up to 2× quota.
 * Asynchronous analytics processing using Kafka.
 * PostgreSQL persistence.
 * Local fallback rate limiting using Caffeine when Redis becomes unavailable.
@@ -226,14 +226,16 @@ docker compose down -v
 
 The Docker Compose file provisions the following services.
 
-| Service              | Description               | Port |
-| -------------------- | ------------------------- | ---- |
-| Rate Limiter Service | Main REST API             | 8080 |
-| Analytics Service    | Analytics REST API        | 8081 |
-| PostgreSQL           | Primary database          | 5433 |
-| Redis                | Distributed counter store | 6379 |
-| Kafka                | Event broker              | 9091 |
-| pgAdmin              | PostgreSQL UI             | 80   |
+| Service                | Description                   | Port |
+|------------------------|-------------------------------|------|
+| Rate Limiter Service 1 | Main REST API                 | 8080 |
+| Rate Limiter Service 2 | Main REST API                 | 8081 |
+| Analytics Service      | Analytics REST API            | 8081 |
+| PostgreSQL             | Primary database              | 5433 |
+| Redis                  | Distributed counter store     | 6379 |
+| Kafka                  | Event broker                  | 9091 |
+| pgAdmin                | PostgreSQL UI                 | 8083 |
+| Nginx                  | Reverse Proxy / Load Balancer | 9091 |
 
 ---
 
@@ -281,7 +283,7 @@ rate-limiter-service
 analytics-service
 postgres-sql-rtl
 redis-rtl
-kafka-rtl
+kafka-rtl-1
 pgadmin-rtl
 ```
 
@@ -293,6 +295,7 @@ pgadmin-rtl
 
 ```
 http://localhost:8080
+http://localhost:8081
 ```
 
 ---
@@ -301,6 +304,15 @@ http://localhost:8080
 
 ```
 http://localhost:8081
+```
+
+---
+
+## Nginx (load balancer routes)
+
+```
+/rate-limiter/
+/analytics/
 ```
 
 ---
@@ -521,7 +533,7 @@ Coverage report
 ```text
 rate-limiter-service/build/reports/jacoco/test/html/index.html
 
-analytics-service/build/reports/tests/test/index.html
+analytics-service/build/reports/jacoco/test/html/index.html
 ```
 
 ---
@@ -636,7 +648,7 @@ Expected
 Stop Kafka.
 
 ```bash
-docker stop kafka-1-rtl
+docker stop kafka-rtl-1
 ```
 
 Expected
@@ -670,6 +682,7 @@ Expected
 * Client configuration changes are infrequent and can be safely cached.
 * Every successful request is published asynchronously to Kafka.
 * Docker Compose is used for local development.
+* Fallback behaviour:- local quota = `quota / 2` per instance
 
 ---
 
