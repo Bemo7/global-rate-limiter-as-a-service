@@ -1,25 +1,37 @@
 package com.bemojr.rate_limiter_service.unit;
 
 import com.bemojr.rate_limiter_service.dto.RateLimitResponse;
+import com.bemojr.rate_limiter_service.repository.dao.ClientRepository;
 import com.bemojr.rate_limiter_service.repository.entity.Client;
 import com.bemojr.rate_limiter_service.serviceImpl.FallbackRateLimiterImpl;
 import com.github.benmanes.caffeine.cache.Cache;
+import com.github.benmanes.caffeine.cache.Caffeine;
+import org.jspecify.annotations.NonNull;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.stubbing.OngoingStubbing;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
+import java.time.*;
+import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentMap;
+import java.util.concurrent.TimeUnit;
 
 @ExtendWith(MockitoExtension.class)
 class FallbackRateLimiterImplTest {
+    private MutableClock clock;
+    private Cache<String, Object> cache;
+
     @Mock
-    private Cache<String, Integer> cache;
+    private ClientRepository clientRepository;
 
     @InjectMocks
     private FallbackRateLimiterImpl service;
@@ -29,46 +41,81 @@ class FallbackRateLimiterImplTest {
     @BeforeEach
     void setup() {
         client = Client.builder()
-                .id(UUID.randomUUID())
                 .quota(100L)
                 .windowSeconds(60L)
                 .build();
+        client.setId(UUID.randomUUID());
+        cache = Caffeine.newBuilder()
+                .expireAfterWrite(1, TimeUnit.MINUTES)
+                .build();
+        clock = new MutableClock(Instant.now());
+        service = new FallbackRateLimiterImpl(cache, clientRepository, clock);
 
-        service = new FallbackRateLimiterImpl(cache);
+        // lenient so tests that don't need it don't fail strict stubbing
+        lenient().when(clientRepository.findById(client.getId()))
+                .thenReturn(Optional.of(client));
+    }
+
+    private String currentKey() {
+        long windowIndex = clock.millis() / 1000 / client.getWindowSeconds();
+        return client.getId() + ":" + windowIndex;
     }
 
     @Test
     void shouldAllowFirstRequest() {
-        when(cache.getIfPresent(anyString())).thenReturn(null);
-
-        RateLimitResponse response = service.check(client);
+        RateLimitResponse response = service.check(client.getId());
         assertTrue(response.isAllowed());
         assertEquals(49, response.getRemaining());
-
-        verify(cache).put(anyString(), eq(1));
     }
 
     @Test
     void shouldAllowWhileBelowFallbackQuota() {
-        when(cache.getIfPresent(anyString())).thenReturn(10);
-        RateLimitResponse response = service.check(client);
+        cache.put(currentKey(), 48);          // this request becomes the 49th...
+        RateLimitResponse response = service.check(client.getId());
         assertTrue(response.isAllowed());
     }
 
-//    Reject after fallback quota
     @Test
     void shouldRejectWhenFallbackQuotaExceeded() {
-        when(cache.getIfPresent(anyString())).thenReturn(50);
-        RateLimitResponse response = service.check(client);
+        cache.put(currentKey(), 50);          // 51st request
+        RateLimitResponse response = service.check(client.getId());
         assertFalse(response.isAllowed());
         assertEquals(0, response.getRemaining());
     }
 
     @Test
     void shouldAlwaysAllowAtLeastOneRequest() {
-        client.setQuota(1L);
-        when(cache.getIfPresent(anyString())).thenReturn(null);
-        RateLimitResponse response = service.check(client);
+        client.setQuota(1L);                  // 1 / 2 instances = 0, but min is 1
+        RateLimitResponse response = service.check(client.getId());
         assertTrue(response.isAllowed());
+    }
+
+    @Test
+    void shouldResetCounterInNewWindow() {
+        cache.put(currentKey(), 50);
+        assertFalse(service.check(client.getId()).isAllowed());
+
+        clock.advance(Duration.ofSeconds(60));   // next window
+
+        RateLimitResponse response = service.check(client.getId());
+        assertTrue(response.isAllowed());
+        assertEquals(49, response.getRemaining());
+    }
+
+    @Test
+    void shouldNotResetWithinSameWindow() {
+        cache.put(currentKey(), 50);
+        clock.advance(Duration.ofSeconds(30));   // still the same 60s window
+        assertFalse(service.check(client.getId()).isAllowed());
+    }
+
+    static class MutableClock extends Clock {
+        private Instant now;
+        MutableClock(Instant start) { this.now = start; }
+        void advance(Duration d) { now = now.plus(d); }
+        @Override public Instant instant() { return now; }
+        @Override public long millis() { return now.toEpochMilli(); }
+        @Override public ZoneId getZone() { return ZoneOffset.UTC; }
+        @Override public Clock withZone(ZoneId zone) { return this; }
     }
 }

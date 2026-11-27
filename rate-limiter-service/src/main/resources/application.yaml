@@ -39,6 +39,8 @@ spring:
     redis:
       host: redis
       port: 6379
+      timeout: 250ms
+      connect-timeout: 250ms
 
 resilience4j:
   circuitbreaker:
@@ -48,6 +50,8 @@ resilience4j:
         minimum-number-of-calls: 5
         sliding-window-size: 10
         wait-duration-in-open-state: 30s
+        ignore-exceptions:
+          - java.util.NoSuchElementException
 
 app:
   rate-limiter:

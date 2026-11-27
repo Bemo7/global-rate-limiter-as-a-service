@@ -16,12 +16,7 @@ import java.util.UUID;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-public class Client {
-
-    @Id
-    @GeneratedValue(strategy = GenerationType.UUID)
-    private UUID id;
-
+public class Client extends BaseEntity {
     @Column(nullable = false)
     private String name;
 
@@ -40,5 +35,4 @@ public class Client {
 
     @Column(nullable = false)
     private Boolean active;
-
 }

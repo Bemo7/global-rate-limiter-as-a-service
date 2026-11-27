@@ -6,5 +6,5 @@ import com.bemojr.rate_limiter_service.repository.entity.Client;
 import java.util.UUID;
 
 public interface FallbackRateLimiter {
-    RateLimitResponse check(Client client);
+    RateLimitResponse check(UUID clientId);
 }

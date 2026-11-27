@@ -12,4 +12,5 @@ public class RateLimitResponse {
     private long remaining;
     private long windowSeconds;
     private long max;
+    private long retryAfter;
 }

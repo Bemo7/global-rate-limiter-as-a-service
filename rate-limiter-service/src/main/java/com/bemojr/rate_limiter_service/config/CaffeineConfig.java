@@ -17,7 +17,7 @@ public class CaffeineConfig {
      * Creates a bounded cache with a short expiration window for fallback rate-limit tracking.
      */
     @Bean
-    public Cache<String, Integer> localRateLimitCache() {
+    public Cache<String, Object> localRateLimitCache() {
         return Caffeine.newBuilder()
                 .expireAfterWrite(Duration.ofMinutes(1))
                 .maximumSize(10000)

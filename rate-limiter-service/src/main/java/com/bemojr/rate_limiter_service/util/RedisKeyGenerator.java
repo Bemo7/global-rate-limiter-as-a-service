@@ -10,6 +10,6 @@ public class RedisKeyGenerator {
     }
 
     public String clientConfigKey(UUID clientId) {
-        return "client_config" + clientId;
+        return "client_config:" + clientId;
     }
 }

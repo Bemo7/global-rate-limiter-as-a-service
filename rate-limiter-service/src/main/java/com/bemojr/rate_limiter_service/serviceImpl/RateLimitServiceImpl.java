@@ -7,10 +7,6 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import java.util.UUID;
 
-/**
- * Core rate-limiting service that combines Redis-backed enforcement with event publication.
- * It loads client configuration, evaluates the request against the configured quota, and emits analytics events for approved requests.
- */
 @Service
 @RequiredArgsConstructor
 public class RateLimitServiceImpl implements RateLimitService {
