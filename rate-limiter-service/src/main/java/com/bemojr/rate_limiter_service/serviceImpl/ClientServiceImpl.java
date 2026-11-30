@@ -21,9 +21,9 @@ public class ClientServiceImpl implements ClientService {
      */
     public CreateClientResponse create(CreateClientRequest request) {
         Client client = Client.builder()
-                .name(request.getName())
-                .quota(request.getQuota())
-                .windowSeconds(request.getWindowSeconds())
+                .name(request.name())
+                .quota(request.quota())
+                .windowSeconds(request.windowSeconds())
                 .active(true)
                 .build();
 

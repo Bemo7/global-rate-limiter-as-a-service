@@ -48,7 +48,19 @@ class FallbackRateLimiterImplTest {
         cache = Caffeine.newBuilder()
                 .expireAfterWrite(1, TimeUnit.MINUTES)
                 .build();
-        clock = new MutableClock(Instant.now());
+        clock = new MutableClock(
+                Instant.from(
+                        OffsetDateTime.of(
+                                2026,
+                                1,
+                                1,
+                                0,
+                                0,
+                                0,
+                                0,
+                                ZoneOffset.UTC)
+                )
+        );
         service = new FallbackRateLimiterImpl(cache, clientRepository, clock);
 
         // lenient so tests that don't need it don't fail strict stubbing
@@ -64,49 +76,49 @@ class FallbackRateLimiterImplTest {
     @Test
     void shouldAllowFirstRequest() {
         RateLimitResponse response = service.check(client.getId());
-        assertTrue(response.isAllowed());
-        assertEquals(49, response.getRemaining());
+        assertTrue(response.allowed());
+        assertEquals(49, response.remaining());
     }
 
     @Test
     void shouldAllowWhileBelowFallbackQuota() {
         cache.put(currentKey(), 48);          // this request becomes the 49th...
         RateLimitResponse response = service.check(client.getId());
-        assertTrue(response.isAllowed());
+        assertTrue(response.allowed());
     }
 
     @Test
     void shouldRejectWhenFallbackQuotaExceeded() {
         cache.put(currentKey(), 50);          // 51st request
         RateLimitResponse response = service.check(client.getId());
-        assertFalse(response.isAllowed());
-        assertEquals(0, response.getRemaining());
+        assertFalse(response.allowed());
+        assertEquals(0, response.remaining());
     }
 
     @Test
     void shouldAlwaysAllowAtLeastOneRequest() {
         client.setQuota(1L);                  // 1 / 2 instances = 0, but min is 1
         RateLimitResponse response = service.check(client.getId());
-        assertTrue(response.isAllowed());
+        assertTrue(response.allowed());
     }
 
     @Test
     void shouldResetCounterInNewWindow() {
         cache.put(currentKey(), 50);
-        assertFalse(service.check(client.getId()).isAllowed());
+        assertFalse(service.check(client.getId()).allowed());
 
         clock.advance(Duration.ofSeconds(60));   // next window
 
         RateLimitResponse response = service.check(client.getId());
-        assertTrue(response.isAllowed());
-        assertEquals(49, response.getRemaining());
+        assertTrue(response.allowed());
+        assertEquals(49, response.remaining());
     }
 
     @Test
     void shouldNotResetWithinSameWindow() {
         cache.put(currentKey(), 50);
         clock.advance(Duration.ofSeconds(30));   // still the same 60s window
-        assertFalse(service.check(client.getId()).isAllowed());
+        assertFalse(service.check(client.getId()).allowed());
     }
 
     static class MutableClock extends Clock {

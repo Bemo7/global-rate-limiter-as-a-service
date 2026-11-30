@@ -94,28 +94,28 @@ public class RateLimiterServiceIntegrationTest extends TestContainersConfigurati
     void shouldCreateClient() {
         CreateClientResponse body = createClient("Client A " + UUID.randomUUID(), 100L, 60L);
 
-        assertNotNull(body.getId());
-        assertTrue(body.getName().startsWith("Client A "));
-        assertEquals(100L, body.getQuota());
-        assertEquals(60L, body.getWindowSeconds());
+        assertNotNull(body.id());
+        assertTrue(body.name().startsWith("Client A "));
+        assertEquals(100L, body.quota());
+        assertEquals(60L, body.windowSeconds());
     }
 
     @Test
     void shouldAllowRequestWithinQuota() {
-        UUID clientId = createClient(5L, 60L).getId();
+        UUID clientId = createClient(5L, 60L).id();
 
         ResponseEntity<RateLimitResponse> response = check(clientId);
 
         assertEquals(HttpStatus.OK, response.getStatusCode());
         RateLimitResponse body = response.getBody();
         assertNotNull(body);
-        assertTrue(body.isAllowed());
-        assertEquals(4, body.getRemaining());
+        assertTrue(body.allowed());
+        assertEquals(4, body.remaining());
     }
 
     @Test
     void shouldRejectWhenQuotaExceeded() {
-        UUID clientId = createClient(3L, 60L).getId();
+        UUID clientId = createClient(3L, 60L).id();
 
         // Requests within quota: allowed, with remaining counting down
         for (int expectedRemaining = 2; expectedRemaining >= 0; expectedRemaining--) {
@@ -123,8 +123,8 @@ public class RateLimiterServiceIntegrationTest extends TestContainersConfigurati
 
             assertEquals(HttpStatus.OK, response.getStatusCode());
             assertNotNull(response.getBody());
-            assertTrue(response.getBody().isAllowed());
-            assertEquals(expectedRemaining, response.getBody().getRemaining());
+            assertTrue(response.getBody().allowed());
+            assertEquals(expectedRemaining, response.getBody().remaining());
         }
 
         // One over quota
@@ -132,24 +132,24 @@ public class RateLimiterServiceIntegrationTest extends TestContainersConfigurati
 
         assertEquals(HttpStatus.TOO_MANY_REQUESTS, rejected.getStatusCode());
         assertNotNull(rejected.getBody());
-        assertFalse(rejected.getBody().isAllowed());
-        assertEquals(0, rejected.getBody().getRemaining());
+        assertFalse(rejected.getBody().allowed());
+        assertEquals(0, rejected.getBody().remaining());
     }
 
     @Test
     void shouldResetCounterAfterWindowExpires() {
-        UUID clientId = createClient(2L, 3L).getId();
+        UUID clientId = createClient(2L, 3L).id();
 
         for (int i = 0; i < 2; i++) {
             ResponseEntity<RateLimitResponse> response = check(clientId);
             assertNotNull(response.getBody());
-            assertTrue(response.getBody().isAllowed(), "Request " + (i + 1) + " should be allowed");
+            assertTrue(response.getBody().allowed(), "Request " + (i + 1) + " should be allowed");
         }
 
         ResponseEntity<RateLimitResponse> rejected = check(clientId);
         assertEquals(HttpStatus.TOO_MANY_REQUESTS, rejected.getStatusCode());
         assertNotNull(rejected.getBody());
-        assertFalse(rejected.getBody().isAllowed());
+        assertFalse(rejected.getBody().allowed());
 
         // Poll instead of a fixed Thread.sleep: passes as soon as the window rolls over
         Awaitility.await().atMost(Duration.ofSeconds(8))
@@ -158,7 +158,7 @@ public class RateLimiterServiceIntegrationTest extends TestContainersConfigurati
                     ResponseEntity<RateLimitResponse> again = check(clientId);
                     assertEquals(HttpStatus.OK, again.getStatusCode());
                     assertNotNull(again.getBody());
-                    assertTrue(again.getBody().isAllowed());
+                    assertTrue(again.getBody().allowed());
                 });
     }
 
@@ -168,7 +168,7 @@ public class RateLimiterServiceIntegrationTest extends TestContainersConfigurati
         final int totalRequests = 1000;
 
         // Large window so the counter can't roll over mid-test
-        UUID clientId = createClient(quota, 300L).getId();
+        UUID clientId = createClient(quota, 300L).id();
 
         ExecutorService executor = Executors.newFixedThreadPool(100);
         CountDownLatch startGate = new CountDownLatch(1);
@@ -186,7 +186,7 @@ public class RateLimiterServiceIntegrationTest extends TestContainersConfigurati
 
                         if (response.getStatusCode().is2xxSuccessful()
                                 && response.getBody() != null
-                                && response.getBody().isAllowed()) {
+                                && response.getBody().allowed()) {
                             allowed.incrementAndGet();
                         } else {
                             denied.incrementAndGet();

@@ -20,7 +20,6 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.ValueOperations;
 import org.springframework.data.redis.core.script.RedisScript;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -53,7 +52,6 @@ public class RedisRateLimiterServiceImpl implements RedisRateLimiterService {
      * If Redis becomes unavailable, the circuit breaker routes execution to the fallback implementation.
      */
     @CircuitBreaker(name="redisLimiter", fallbackMethod="fallbackCheck")
-    @Transactional
     public RateLimitResponse executeRedisLimiter(UUID clientId) {
         long start = System.nanoTime();
         ValueOperations<String, Object> valueOperations = redisTemplate.opsForValue();

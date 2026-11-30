@@ -8,13 +8,13 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 
 @Component
 @RequiredArgsConstructor
@@ -24,14 +24,12 @@ public class OutboxScheduler {
     private final OutboxRepository outboxRepository;
     private final ObjectMapper objectMapper;
 
-    private final NamedParameterJdbcTemplate jdbcTemplate;
-
-    // Runs every 5 minutes
-    @Scheduled(cron = "0 */5 * * * *")
+//    @Scheduled(cron = "0 */5 * * * *")
+    @Scheduled(fixedDelay = 5, timeUnit = TimeUnit.SECONDS) // Run with a 5 seconds delay between execution
     @Transactional
     public void executeBatchEventPublish() {
         List<Outbox> batch = outboxRepository.lockUnprocessed(
-                RequestApprovedEvent.class.getName(), 100);
+                RequestApprovedEvent.class.getName(), 10);
 
         if (batch.isEmpty()) {
             return;
@@ -41,8 +39,8 @@ public class OutboxScheduler {
         for (Outbox row : batch) {
             try {
                 RequestApprovedEvent event =
-                        objectMapper.convertValue(row.getPayload(), RequestApprovedEvent.class);
-                analyticsProducer.publish(event);   // must block until acked (see below)
+                        objectMapper.readValue(row.getPayload(), RequestApprovedEvent.class);
+                analyticsProducer.publish(row.getId().toString(), event);   // must block until acked (see below)
                 row.setProcessed(true);
                 row.setProcessedAt(Instant.now());
                 published++;

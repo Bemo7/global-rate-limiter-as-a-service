@@ -17,7 +17,7 @@ spring:
       key-serializer: org.apache.kafka.common.serialization.StringSerializer
       value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
       acks: all
-      transaction-id-prefix: rate-limiter-tx-
+#      transaction-id-prefix: rate-limiter-tx-
       properties:
         delivery.timeout.ms: 120000
         linger.ms: 0
@@ -26,10 +26,14 @@ spring:
         enable.idempotence: true
 
   datasource:
-    url: jdbc:postgresql://postgres:5432/global_rate_limiter
+    url: jdbc:postgresql://${RATE_LIMITER_PG_DB:postgres}:5432/global_rate_limiter
     username: ${RATE_LIMITER_PG_USERNAME:user}
     password: ${RATE_LIMITER_PG_PASSWORD:password}
     driver-class-name: org.postgresql.Driver
+    hikari:
+      connection-timeout: 15000
+      maximum-pool-size: 20
+      leak-detection-threshold: 10000   # logs a stack trace if a connection is held >10s
 
   jpa:
     hibernate:

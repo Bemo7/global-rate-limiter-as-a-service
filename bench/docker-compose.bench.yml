@@ -1,0 +1,71 @@
+# Benchmark override. Use it together with the repo's docker-compose.yml:
+#   docker compose -f docker-compose.yml -f bench/docker-compose.bench.yml up -d
+# (bench/scripts/scale.sh does this for you.)
+#
+# What it changes:
+#   - Adds rate-limiter-service-3 and -4, so you can run 1, 2 or 4 instances.
+#   - Routes every instance's Redis traffic through Toxiproxy, so faults
+#     (Redis down, Redis slow) can be injected without stopping containers.
+#   - Points nginx at bench/nginx/active, which scale.sh fills with the
+#     config for the chosen instance count.
+#   - REDIS_TIMEOUT sets the Redis client timeout. The default (60s) matches
+#     Lettuce's default, i.e. the current behaviour. Try REDIS_TIMEOUT=250ms
+#     as a mitigation experiment.
+
+x-bench-env: &bench-env
+  SPRING_DATA_REDIS_HOST: toxiproxy
+  SPRING_DATA_REDIS_PORT: "6380"
+  SPRING_DATA_REDIS_TIMEOUT: ${REDIS_TIMEOUT:-60s}
+
+x-rate-limiter: &rate-limiter
+  build:
+    context: .
+    dockerfile: rate-limiter-service/Dockerfile
+  env_file:
+    - ./env/rate-limiter-service.env
+  environment: *bench-env
+  depends_on:
+    postgres:
+      condition: service_healthy
+    kafka-1:
+      condition: service_healthy
+    toxiproxy:
+      condition: service_started
+  restart: unless-stopped
+  networks:
+    - backend
+    - database
+    - kafka
+
+services:
+  rate-limiter-service-1:
+    environment: *bench-env
+    depends_on:
+      toxiproxy:
+        condition: service_started
+
+  rate-limiter-service-2:
+    environment: *bench-env
+    depends_on:
+      toxiproxy:
+        condition: service_started
+
+  rate-limiter-service-3: *rate-limiter
+  rate-limiter-service-4: *rate-limiter
+
+  toxiproxy:
+    image: ghcr.io/shopify/toxiproxy:2.9.0
+    container_name: toxiproxy-rtl
+    command: ["-host=0.0.0.0", "-config=/config/toxiproxy.json"]
+    volumes:
+      - ./bench/toxiproxy:/config:ro
+    ports:
+      - "8474:8474"   # Toxiproxy control API, used by bench/scripts/fault.sh
+    depends_on:
+      - redis
+    networks:
+      - backend
+
+  nginx:
+    volumes:
+      - ./bench/nginx/active:/etc/nginx/conf.d:ro

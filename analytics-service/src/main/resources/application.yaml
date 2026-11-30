@@ -18,7 +18,7 @@ spring:
       key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
       value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
 #            value-deserializer: org.springframework.kafka.support.serializer.ErrorHandlingDeserializer
-      isolation-level: read_committed
+#      isolation-level: read_committed
       properties:
         spring:
           json:
@@ -30,7 +30,7 @@ spring:
 #                class: org.springframework.kafka.support.serializer.JsonDeserializer
 
   datasource:
-    url: jdbc:postgresql://postgres:5432/global_rate_limiter
+    url: jdbc:postgresql://${ANALYTICS_PG_DB:postgres}:5432/global_rate_limiter
     username: ${ANALYTICS_PG_USERNAME:user}
     password: ${ANALYTICS_PG_PASSWORD:password}
     driver-class-name: org.postgresql.Driver

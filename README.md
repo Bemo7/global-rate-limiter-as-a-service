@@ -281,7 +281,7 @@ Expected containers:
 ```text
 rate-limiter-service
 analytics-service
-postgres-sql-rtl
+postgres-rtl
 redis-rtl
 kafka-rtl-1
 pgadmin-rtl
@@ -664,7 +664,7 @@ Expected
 Stop PostgreSQL.
 
 ```bash
-docker stop postgres-sql-rtl
+docker stop postgres-rtl
 ```
 
 Expected

@@ -12,7 +12,7 @@ spring:
       port: 6379
 
   datasource:
-    url: jdbc:postgresql://localhost:5433/global_rate_limiter
-    username: ${RATE_LIMITER_PG_USERNAME:user}
-    password: ${RATE_LIMITER_PG_PASSWORD:password}
+    url: jdbc:postgresql://${ANALYTICS_PG_DB:localhost}:5433/global_rate_limiter
+    username: ${ANALYTICS_PG_USERNAME:user}
+    password: ${ANALYTICS_PG_PASSWORD:password}
     driver-class-name: org.postgresql.Driver

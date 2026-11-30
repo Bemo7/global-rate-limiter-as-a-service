@@ -106,9 +106,9 @@ class RateLimiterServiceImplTest {
                 eq("60")))
                 .thenReturn(1L);
         RateLimitResponse response = service.check(clientId);
-        assertTrue(response.isAllowed());
-        assertEquals(99, response.getRemaining());
-        assertEquals(60L, response.getWindowSeconds());
+        assertTrue(response.allowed());
+        assertEquals(99, response.remaining());
+        assertEquals(60L, response.windowSeconds());
 //        verify(producer).publish(any(RequestApprovedEvent.class));
     }
 
@@ -151,9 +151,8 @@ class RateLimiterServiceImplTest {
         when(stringRedisTemplate.execute(eq(rateLimiterScript), anyList(), eq("60"))).thenReturn(101L);
 
         RateLimitResponse response = service.check(clientId);
-        assertFalse(response.isAllowed());
-        assertEquals(0L, response.getRemaining());
-        verify(producer, never()).publish(any());
+        assertFalse(response.allowed());
+        assertEquals(0L, response.remaining());
     }
 
     @Test

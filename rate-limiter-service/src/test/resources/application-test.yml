@@ -23,7 +23,7 @@ spring:
         enable.idempotence: true
 
   datasource:
-    url: jdbc:postgresql://postgres:5432/global_rate_limiter
+    url: jdbc:postgresql://${RATE_LIMITER_PG_DB:postgres}:5432/global_rate_limiter
     username: ${RATE_LIMITER_PG_USERNAME:user}
     password: ${RATE_LIMITER_PG_PASSWORD:password}
     driver-class-name: org.postgresql.Driver

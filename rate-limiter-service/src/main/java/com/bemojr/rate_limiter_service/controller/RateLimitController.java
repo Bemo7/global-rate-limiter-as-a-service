@@ -28,18 +28,18 @@ public class RateLimitController {
      */
     @PostMapping(value = "/check")
     public ResponseEntity<RateLimitResponse> check(@RequestBody @Valid RateLimitRequest request){
-        RateLimitResponse rateLimitResponse = service.check(request.getClientId());
+        RateLimitResponse rateLimitResponse = service.check(request.clientId());
         HttpHeaders headers = new HttpHeaders();
 
-        if (rateLimitResponse.isAllowed()) {
-            headers.add("X-RateLimit-Limit", String.valueOf(rateLimitResponse.getMax()));
-            headers.add("X-RateLimit-Remaining", String.valueOf(rateLimitResponse.getRemaining()));
+        if (rateLimitResponse.allowed()) {
+            headers.add("X-RateLimit-Limit", String.valueOf(rateLimitResponse.max()));
+            headers.add("X-RateLimit-Remaining", String.valueOf(rateLimitResponse.remaining()));
             return new ResponseEntity<>(rateLimitResponse, headers, HttpStatus.OK);
         }
         else {
-            headers.add("X-RateLimit-Limit", String.valueOf(rateLimitResponse.getMax()));
-            headers.add("X-RateLimit-Remaining", String.valueOf(rateLimitResponse.getRemaining()));
-            headers.add("Retry-After", String.valueOf(rateLimitResponse.getRetryAfter()));
+            headers.add("X-RateLimit-Limit", String.valueOf(rateLimitResponse.max()));
+            headers.add("X-RateLimit-Remaining", String.valueOf(rateLimitResponse.remaining()));
+            headers.add("Retry-After", String.valueOf(rateLimitResponse.retryAfter()));
             return new ResponseEntity<>(rateLimitResponse, headers, HttpStatus.TOO_MANY_REQUESTS);
         }
     }

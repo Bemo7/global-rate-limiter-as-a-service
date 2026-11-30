@@ -2,23 +2,16 @@ package com.bemojr.rate_limiter_service.dto;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Positive;
-import lombok.AllArgsConstructor;
-import lombok.Getter;
-import lombok.NoArgsConstructor;
-import lombok.Setter;
+import lombok.Builder;
 
-@Getter
-@Setter
-@NoArgsConstructor
-@AllArgsConstructor
-public class CreateClientRequest {
-    @NotBlank
-    private String name;
+@Builder
+public record CreateClientRequest (
+        @NotBlank
+        String name,
 
-    @Positive
-    private Long quota;
+        @Positive
+        Long quota,
 
-    @Positive
-    private Long windowSeconds;
-
-}
+        @Positive
+        Long windowSeconds
+){}

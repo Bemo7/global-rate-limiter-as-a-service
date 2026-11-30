@@ -103,7 +103,7 @@ services:
 
 
   postgres:
-    container_name: postgres-sql-rtl
+    container_name: postgres-rtl
     image: postgres:18
     environment:
       - POSTGRES_PASSWORD=password
